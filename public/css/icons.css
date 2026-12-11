@@ -1,0 +1,23 @@
+/* Lucide icons (ISC), drawn as masks so they take the text colour. */
+.ccs-icon { display: inline-block; flex: none; width: 1em; height: 1em; vertical-align: -0.125em; background-color: currentColor; -webkit-mask: var(--ccs-icon) center / contain no-repeat; mask: var(--ccs-icon) center / contain no-repeat; }
+.ccs-icon--arrow-left-right { --ccs-icon: url("../vendor/lucide/arrow-left-right.svg"); }
+.ccs-icon--arrow-right { --ccs-icon: url("../vendor/lucide/arrow-right.svg"); }
+.ccs-icon--check { --ccs-icon: url("../vendor/lucide/check.svg"); }
+.ccs-icon--chevron-right { --ccs-icon: url("../vendor/lucide/chevron-right.svg"); }
+.ccs-icon--circle-check { --ccs-icon: url("../vendor/lucide/circle-check.svg"); }
+.ccs-icon--cloud-download { --ccs-icon: url("../vendor/lucide/cloud-download.svg"); }
+.ccs-icon--cloud-off { --ccs-icon: url("../vendor/lucide/cloud-off.svg"); }
+.ccs-icon--cloud-upload { --ccs-icon: url("../vendor/lucide/cloud-upload.svg"); }
+.ccs-icon--cloud { --ccs-icon: url("../vendor/lucide/cloud.svg"); }
+.ccs-icon--copy { --ccs-icon: url("../vendor/lucide/copy.svg"); }
+.ccs-icon--database { --ccs-icon: url("../vendor/lucide/database.svg"); }
+.ccs-icon--history { --ccs-icon: url("../vendor/lucide/history.svg"); }
+.ccs-icon--info { --ccs-icon: url("../vendor/lucide/info.svg"); }
+.ccs-icon--layout-dashboard { --ccs-icon: url("../vendor/lucide/layout-dashboard.svg"); }
+.ccs-icon--loader-circle { --ccs-icon: url("../vendor/lucide/loader-circle.svg"); }
+.ccs-icon--minus { --ccs-icon: url("../vendor/lucide/minus.svg"); }
+.ccs-icon--settings { --ccs-icon: url("../vendor/lucide/settings.svg"); }
+.ccs-icon--triangle-alert { --ccs-icon: url("../vendor/lucide/triangle-alert.svg"); }
+.ccs-icon--x { --ccs-icon: url("../vendor/lucide/x.svg"); }
+.ccs-icon--spin { animation: ccs-spin 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ccs-icon--spin { animation: none; } }

@@ -1,0 +1,3 @@
+catlyn_cloud_storage:
+    resource: '../../src/Controller/'
+    type: attribute

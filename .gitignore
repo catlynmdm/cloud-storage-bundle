@@ -1,0 +1,14 @@
+.DS_Store
+Thumbs.db
+*.log
+
+# composer
+/composer.lock
+/vendor
+
+# PHPUnit
+/.phpunit.cache
+/.phpunit.result.cache
+
+# PhpStorm / IDEA
+.idea

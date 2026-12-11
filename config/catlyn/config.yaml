@@ -1,0 +1,2 @@
+monolog:
+    channels: ['catlyn_cloud_storage']

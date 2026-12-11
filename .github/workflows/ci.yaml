@@ -1,0 +1,38 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+jobs:
+    lint:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.4'
+                  coverage: none
+            - name: PHP lint
+              run: find src tests -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+            - name: JavaScript syntax
+              run: for f in public/js/*.js; do node --check "$f"; done
+
+    tests:
+        name: Tests (PHP ${{ matrix.php }})
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.4', '8.5']
+        steps:
+            - uses: actions/checkout@v4
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  coverage: none
+                  extensions: intl, pdo_sqlite, sodium
+            - uses: ramsey/composer-install@v3
+            - name: PHPUnit
+              run: vendor/bin/phpunit

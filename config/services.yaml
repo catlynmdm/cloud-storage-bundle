@@ -1,0 +1,85 @@
+parameters:
+    env(CATLYN_CLOUD_STORAGE_KEY): ''
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    Catlyn\CloudStorageBundle\:
+        resource: '../src/'
+        exclude:
+            - '../src/CatlynCloudStorageBundle.php'
+            - '../src/DependencyInjection/'
+            - '../src/Config/Settings.php'
+            - '../src/Config/Provider.php'
+            - '../src/Config/DeliveryMode.php'
+            - '../src/Config/StorageTarget.php'
+            - '../src/Exception/'
+            - '../src/Integration/'
+            - '../src/Migration/MigrationOptions.php'
+            - '../src/Migration/MigrationResult.php'
+            - '../src/Migrations/'
+            - '../src/Storage/SwitchableFilesystem.php'
+            - '../src/Storage/PathLayout.php'
+            - '../src/Storage/OwnerEnforcedVisibilityConverter.php'
+
+    Catlyn\CloudStorageBundle\Controller\:
+        resource: '../src/Controller/'
+        public: true
+        tags: ['controller.service_arguments']
+
+    Catlyn\CloudStorageBundle\Security\SecretBox:
+        arguments:
+            $encryptionKey: '%env(CATLYN_CLOUD_STORAGE_KEY)%'
+            $fallbackSecret: '%kernel.secret%'
+
+    Catlyn\CloudStorageBundle\Security\CsrfGuard:
+        arguments:
+            $adminCsrf: '@?Catlyn\Bundle\AdminBundle\Security\CsrfProtectionHandler'
+
+    Catlyn\CloudStorageBundle\Security\AccessGuard:
+        arguments:
+            $security: '@?security.helper'
+
+    Catlyn\CloudStorageBundle\Storage\StorageRouter:
+        public: true
+        arguments:
+            # replaced by DecorateStoragesPass with the original local storages
+            $localStorages: !service_locator {}
+
+    Catlyn\CloudStorageBundle\Migration\MigrationLauncher:
+        arguments:
+            $projectDir: '%kernel.project_dir%'
+            $logDir: '%kernel.logs_dir%'
+
+    Catlyn\CloudStorageBundle\Command\MigrateCommand:
+        arguments:
+            $locks: '@?Symfony\Component\Lock\LockFactory'
+
+    Catlyn\CloudStorageBundle\Config\SettingsRepository:
+        arguments:
+            $db: '@doctrine.dbal.default_connection'
+        tags: [{ name: monolog.logger, channel: catlyn_cloud_storage }]
+
+    Catlyn\CloudStorageBundle\Log\ActivityLog:
+        arguments:
+            $db: '@doctrine.dbal.default_connection'
+        tags: [{ name: monolog.logger, channel: catlyn_cloud_storage }]
+
+    Catlyn\CloudStorageBundle\Migration\MigrationRunRepository:
+        arguments:
+            $db: '@doctrine.dbal.default_connection'
+
+    Catlyn\CloudStorageBundle\Health\HealthChecker:
+        arguments:
+            $db: '@doctrine.dbal.default_connection'
+
+    Catlyn\CloudStorageBundle\Installer\Installer:
+        public: true
+        arguments:
+            $bundle: "@=service('kernel').getBundle('CatlynCloudStorageBundle')"
+
+    Catlyn\CloudStorageBundle\Delivery\FrontendUrlSubscriber:
+        tags: [{ name: monolog.logger, channel: catlyn_cloud_storage }]

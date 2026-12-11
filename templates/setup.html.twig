@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Cloud Storage · Catlyn</title>
+    <link rel="icon" href="{{ asset('bundles/catlyncloudstorage/img/cloud-storage.svg') }}" type="image/svg+xml">
+    <link rel="preload" href="{{ asset('bundles/catlyncloudstorage/vendor/inter/inter-latin-wght-normal.woff2') }}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{{ asset('bundles/catlyncloudstorage/css/fonts.css') }}">
+    <link rel="stylesheet" href="{{ asset('bundles/catlyncloudstorage/css/icons.css') }}">
+    <link rel="stylesheet" href="{{ asset('bundles/catlyncloudstorage/css/cloud-storage.css') }}">
+</head>
+<body class="ccs{{ embed ? ' ccs--embed' : '' }}">
+    <a class="ccs-skip" href="#ccs-main">Skip to content</a>
+
+    <header class="ccs-topbar">
+        <div class="ccs-topbar__inner">
+            <div class="ccs-brand">
+                <h1 class="ccs-brand__title">Cloud Storage</h1>
+                <p class="ccs-brand__sub">Store assets, thumbnails and versions in Amazon S3, Azure Blob Storage or Google Cloud Storage.</p>
+            </div>
+            <div class="ccs-topbar__status" id="ccs-status" aria-live="polite"></div>
+        </div>
+        <nav class="ccs-tabs" aria-label="Cloud storage sections">
+            <div class="ccs-tabs__inner" role="tablist">
+                <button type="button" role="tab" class="ccs-tab" data-view="overview" id="tab-overview" aria-controls="ccs-main">Overview</button>
+                <button type="button" role="tab" class="ccs-tab" data-view="setup" id="tab-setup" aria-controls="ccs-main">Setup</button>
+                <button type="button" role="tab" class="ccs-tab" data-view="migrate" id="tab-migrate" aria-controls="ccs-main">Move files</button>
+                <button type="button" role="tab" class="ccs-tab" data-view="activity" id="tab-activity" aria-controls="ccs-main">Activity</button>
+            </div>
+        </nav>
+    </header>
+
+    <main id="ccs-main" class="ccs-main" tabindex="-1" aria-busy="true">
+        <div class="ccs-loading" role="status">
+            <span class="ccs-spinner" aria-hidden="true"></span>
+            Loading cloud storage settings…
+        </div>
+        <noscript><p class="ccs-callout ccs-callout--error">This page needs JavaScript to work.</p></noscript>
+    </main>
+
+    <div class="ccs-toasts" id="ccs-toasts" role="status" aria-live="polite"></div>
+
+    <dialog class="ccs-dialog" id="ccs-confirm" aria-labelledby="ccs-confirm-title">
+        <form method="dialog">
+            <h2 id="ccs-confirm-title" class="ccs-dialog__title"></h2>
+            <div class="ccs-dialog__body" id="ccs-confirm-body"></div>
+            <div class="ccs-dialog__actions">
+                <button value="cancel" class="ccs-btn ccs-btn--ghost">Cancel</button>
+                <button value="ok" class="ccs-btn ccs-btn--primary" id="ccs-confirm-ok">Confirm</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script type="application/json" id="ccs-config">{{ {
+        api: apiBase|replace({'/state': ''}),
+        csrf: csrf,
+        adminCsrf: adminCsrf,
+        user: userName,
+        embed: embed
+    }|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_UNESCAPED_SLASHES'))|raw }}</script>
+    <script src="{{ asset('bundles/catlyncloudstorage/js/cloud-storage.js') }}" defer></script>
+</body>
+</html>

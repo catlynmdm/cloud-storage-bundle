@@ -1,0 +1,9 @@
+SVG Logos by Gil Barbara (https://github.com/gilbarbara/logos),
+taken from the @iconify-json/logos 1.2.21 package.
+
+Released under CC0 1.0 Universal (public domain dedication):
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The logos are trademarks of their owners (Amazon Web Services,
+Microsoft and Google). They are used here only to name the storage
+provider a user picks, and do not imply endorsement.
