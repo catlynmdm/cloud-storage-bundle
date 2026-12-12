@@ -27,6 +27,7 @@ use Google\Cloud\Storage\StorageClient;
 use GuzzleHttp\Psr7\Uri;
 use League\Flysystem\AwsS3V3\AwsS3V3Adapter;
 use League\Flysystem\AwsS3V3\PortableVisibilityConverter;
+use League\Flysystem\Config;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\FilesystemOperator;
@@ -92,6 +93,9 @@ class AdapterFactory
 
         switch ($settings->provider()) {
             case Provider::S3:
+                // Move and copy would otherwise read the source ACL first (s3:GetObjectAcl), which the
+                // minimal bucket policy does not grant. Every file of a storage has the same visibility anyway.
+                $config[Config::OPTION_RETAIN_VISIBILITY] = false;
                 if ($cacheControl !== '') {
                     $config['CacheControl'] = $cacheControl;
                 }
