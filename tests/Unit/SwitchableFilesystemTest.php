@@ -8,6 +8,7 @@ use Catlyn\CloudStorageBundle\Config\StorageTarget;
 use Catlyn\CloudStorageBundle\Storage\SwitchableFilesystem;
 use Catlyn\CloudStorageBundle\Tests\Support\TestStorage;
 use League\Flysystem\StorageAttributes;
+use League\Flysystem\UnableToMoveFile;
 use League\Flysystem\UnableToReadFile;
 use PHPUnit\Framework\TestCase;
 
@@ -99,5 +100,28 @@ final class SwitchableFilesystemTest extends TestCase
 
         self::assertSame('data', $this->env->cloud->read('to.jpg'));
         self::assertFalse($this->env->local->fileExists('from.jpg'));
+    }
+
+    public function testMovingAFolderMovesEveryFileInTheBucket(): void
+    {
+        $this->env->cloud->write('Shoes/12/thumb/a.webp', 'a');
+        $this->env->cloud->write('Shoes/12/b.svg', 'b');
+        $this->env->local->write('Shoes/12/old.webp', 'only local');
+        $this->env->cloud->write('Shoes/120/other.webp', 'not part of the folder');
+
+        $this->fs->move('/Shoes/12', '/Boots/12');
+
+        self::assertSame('a', $this->env->cloud->read('Boots/12/thumb/a.webp'));
+        self::assertSame('b', $this->env->cloud->read('Boots/12/b.svg'));
+        self::assertSame('only local', $this->env->cloud->read('Boots/12/old.webp'));
+        self::assertFalse($this->fs->directoryExists('Shoes/12'));
+        self::assertFalse($this->env->local->fileExists('Shoes/12/old.webp'));
+        self::assertTrue($this->env->cloud->fileExists('Shoes/120/other.webp'));
+    }
+
+    public function testMovingSomethingThatDoesNotExistStillFails(): void
+    {
+        $this->expectException(UnableToMoveFile::class);
+        $this->fs->move('missing.jpg', 'to.jpg');
     }
 }
