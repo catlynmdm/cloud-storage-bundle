@@ -50,4 +50,34 @@ final class ErrorTranslatorTest extends TestCase
         self::assertStringContainsString('catlyn:cloud-storage:test', $out['fix']);
         self::assertStringContainsString('boom', $out['detail']);
     }
+
+    public function testTimeoutsAndUnknownHostsGetTheirOwnMessage(): void
+    {
+        if (!class_exists(\Aws\S3\Exception\S3Exception::class)) {
+            self::markTestSkipped('AWS SDK not installed.');
+        }
+        $cmd = new \Aws\Command('ListObjectsV2');
+        $translator = new ErrorTranslator();
+        $timeout = new \Aws\S3\Exception\S3Exception('Error executing "ListObjectsV2"; AWS HTTP error: cURL error 28: Connection timed out after 5003 milliseconds', $cmd, ['connection_error' => true]);
+        $dns = new \Aws\S3\Exception\S3Exception('Error executing "ListObjectsV2"; AWS HTTP error: cURL error 6: Could not resolve host: s3.example.invalid', $cmd, ['connection_error' => true]);
+        $refused = new \Aws\S3\Exception\S3Exception('Error executing "ListObjectsV2"; AWS HTTP error: cURL error 7: Failed to connect', $cmd, ['connection_error' => true]);
+
+        self::assertSame('timeout', $translator->translate($timeout, Provider::S3)['code']);
+        self::assertSame('unknown_host', $translator->translate($dns, Provider::S3)['code']);
+        self::assertSame('unreachable', $translator->translate($refused, Provider::S3)['code']);
+        self::assertCount(3, array_unique(array_map(static fn ($e) => $translator->translate($e)['message'], [$timeout, $dns, $refused])));
+    }
+
+    public function testDetailHidesSecretsButKeepsTheProviderErrorCode(): void
+    {
+        $translator = new ErrorTranslator();
+
+        $detail = $translator->translate(new \RuntimeException('403 Forbidden: <Error><Code>SignatureDoesNotMatch</Code><Message>The request signature we calculated does not match</Message>'))['detail'];
+        self::assertStringContainsString('SignatureDoesNotMatch', $detail);
+
+        $detail = $translator->translate(new \RuntimeException('GET https://x.blob.core.windows.net/c?sv=2022&sig=AbCdEf123%3D failed; AccountKey=c2VjcmV0a2V5; "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg\n-----END PRIVATE KEY-----\n" X-Amz-Signature=deadbeef'))['detail'];
+        foreach (['AbCdEf123', 'c2VjcmV0a2V5', 'MIIEvQIBADANBg', 'deadbeef'] as $secret) {
+            self::assertStringNotContainsString($secret, $detail);
+        }
+    }
 }
