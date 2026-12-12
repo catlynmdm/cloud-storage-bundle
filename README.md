@@ -125,7 +125,11 @@ composer require azure-oss/storage-blob-flysystem azure-oss/identity   # Azure B
 composer require league/flysystem-google-cloud-storage                 # Google Cloud Storage
 ```
 
-**2. Install it** (tables, permission) and publish its assets:
+**2. Enable it** in `config/bundles.php`, then install it (tables, permission) and publish its assets:
+
+```php
+Catlyn\CloudStorageBundle\CatlynCloudStorageBundle::class => ['all' => true],
+```
 
 ```bash
 bin/console catlyn:bundle:install CatlynCloudStorageBundle
@@ -161,7 +165,7 @@ Long-running workers (Messenger consumers, cron) pick up a change within 30 seco
 
 | Mode | What visitors get |
 | --- | --- |
-| Through Catlyn | Unchanged URLs. Catlyn streams the file from the bucket. Simplest, uses server bandwidth. |
+| Through Catlyn | Unchanged URLs for thumbnails, admin previews and downloads: Catlyn streams them from the bucket. Simplest, uses server bandwidth. Direct links to original files (`/folder/file.jpg`) are not served in this mode: pick one of the other modes if your site links to originals. |
 | CDN | `https://cdn.example.com/<prefix>/<storage>/<path>?v=<version>`. Point the CDN origin at the bucket. |
 | Public bucket | Direct bucket URLs. Needs public read access on the served paths. |
 | Signed links | Short-lived private links. Good for restricted files, not cache friendly. |
