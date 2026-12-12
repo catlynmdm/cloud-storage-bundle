@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Catlyn\CloudStorageBundle\Storage;
 
+use Aws\CommandInterface;
 use Aws\S3\S3Client;
 use AzureOss\Identity\ClientSecretCredential;
 use AzureOss\Identity\ManagedIdentityCredential;
@@ -27,6 +28,7 @@ use Google\Cloud\Storage\StorageClient;
 use GuzzleHttp\Psr7\Uri;
 use League\Flysystem\AwsS3V3\AwsS3V3Adapter;
 use League\Flysystem\AwsS3V3\PortableVisibilityConverter;
+use League\Flysystem\Config;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemAdapter;
 use League\Flysystem\FilesystemOperator;
@@ -92,6 +94,9 @@ class AdapterFactory
 
         switch ($settings->provider()) {
             case Provider::S3:
+                // Move and copy would otherwise read the source ACL first (s3:GetObjectAcl), which the
+                // minimal bucket policy does not grant. Every file of a storage has the same visibility anyway.
+                $config[Config::OPTION_RETAIN_VISIBILITY] = false;
                 if ($cacheControl !== '') {
                     $config['CacheControl'] = $cacheControl;
                 }
@@ -163,7 +168,23 @@ class AdapterFactory
         }
         // default_chain: env vars, web identity (EKS IRSA / Pod Identity), ECS task role, EC2 instance profile.
 
-        return new S3Client($config);
+        $client = new S3Client($config);
+
+        if ($o['aclMode'] !== 'acl') {
+            // A bucket with ACLs disabled ignores the ACL header, but AWS still asks for s3:PutObjectAcl
+            // whenever one is sent. Leaving it out keeps the documented minimal policy sufficient.
+            $client->getHandlerList()->appendInit(static function (callable $handler): callable {
+                return static function (CommandInterface $command, $request = null) use ($handler) {
+                    if (\in_array($command->getName(), ['PutObject', 'CopyObject', 'CreateMultipartUpload'], true)) {
+                        unset($command['ACL']);
+                    }
+
+                    return $handler($command, $request);
+                };
+            }, 'catlyn.bucket_owner_enforced');
+        }
+
+        return $client;
     }
 
     private function azureAdapter(Settings $settings, string $prefix): AzureBlobStorageAdapter

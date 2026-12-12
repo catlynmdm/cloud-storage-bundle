@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Catlyn\CloudStorageBundle\Storage;
 
 use Catlyn\CloudStorageBundle\Config\DeliveryMode;
+use Catlyn\CloudStorageBundle\Config\Provider;
 use Catlyn\CloudStorageBundle\Config\Settings;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemOperator;
@@ -32,7 +33,7 @@ class ConnectionTester
         $probe = 'probe-' . bin2hex(random_bytes(6)) . '.txt';
         $payload = 'Catlyn cloud storage check ' . gmdate('c');
         $prefix = ltrim($settings->prefix() . '/.catlyn-check', '/');
-        $label = $settings->provider() === \Catlyn\CloudStorageBundle\Config\Provider::Azure ? 'container' : 'bucket';
+        $label = $settings->provider() === Provider::Azure ? 'container' : 'bucket';
 
         $run = function (string $key, string $title, callable $fn) use (&$steps, $settings): bool {
             $t = hrtime(true);
@@ -42,14 +43,17 @@ class ConnectionTester
 
                 return true;
             } catch (\Throwable $e) {
-                $steps[] = ['key' => $key, 'label' => $title, 'status' => 'failed', 'ms' => $this->ms($t)] + $this->errors->translate($e, $settings->provider());
+                $steps[] = ['key' => $key, 'label' => $title, 'status' => 'failed', 'ms' => $this->ms($t)] + $this->forStep($key, $this->errors->translate($e, $settings->provider()), $settings);
 
                 return false;
             }
         };
 
-        $ok = $run('connect', 'Sign in to ' . $settings->provider()->label(), function () use (&$fs, $settings, $prefix) {
-            $adapter = $this->factory->createAdapter($settings, $prefix);
+        // One attempt per request: a wrong endpoint should be reported after one timeout, not after every retry.
+        $probeSettings = $settings->with(['network' => ['retries' => 0]]);
+
+        $ok = $run('connect', 'Sign in to ' . $settings->provider()->label(), function () use (&$fs, $probeSettings, $prefix) {
+            $adapter = $this->factory->createAdapter($probeSettings, $prefix);
             $fs = new Filesystem($adapter, [], null, $adapter, $adapter);
         })
         && $run('list', 'Open the ' . $label . ' "' . $settings->bucket() . '"', function () use (&$fs) {
@@ -69,7 +73,8 @@ class ConnectionTester
             $this->deliveryStep($settings, $fs, $probe, $payload, $steps, $prefix);
         }
 
-        if ($fs !== null && \in_array('write', array_column($steps, 'key'), true)) {
+        // Nothing to clean up when the upload itself failed.
+        if ($fs !== null && \in_array(['write', 'ok'], array_map(static fn ($s) => [$s['key'], $s['status']], $steps), true)) {
             $run('delete', 'Remove the test file', fn () => $fs->delete($probe));
         }
 
@@ -131,6 +136,34 @@ class ConnectionTester
                     default => 'Check the clock on this server and that the credentials can sign links.',
                 }];
         }
+    }
+
+    /**
+     * "Not allowed" means something different per step: a read-only key opens the bucket but cannot upload.
+     *
+     * @param array{code: string, message: string, fix: string, detail: string} $error
+     *
+     * @return array{code: string, message: string, fix: string, detail: string}
+     */
+    private function forStep(string $step, array $error, Settings $settings): array
+    {
+        $denied = ['AccessDenied', 'AllAccessDisabled', '403', 'AuthorizationFailure', 'AuthorizationPermissionMismatch', 'InsufficientAccountPermissions'];
+        $actions = [
+            'write' => ['upload files', 'write', 's3:PutObject'],
+            'read' => ['read files', 'read', 's3:GetObject'],
+            'delete' => ['delete files', 'delete', 's3:DeleteObject'],
+        ];
+        if (!isset($actions[$step]) || !\in_array($error['code'], $denied, true)) {
+            return $error;
+        }
+
+        [$what, $right, $s3Action] = $actions[$step];
+        $provider = $settings->provider();
+        $bucketWord = $provider === Provider::Azure ? 'container' : 'bucket';
+        $error['message'] = sprintf('The credentials can open the %s, but they are not allowed to %s.', $bucketWord, $what);
+        $error['fix'] = sprintf('Grant %s access on the %s%s. Catlyn needs list, read, write and delete.', $right, $bucketWord, $provider === Provider::S3 ? ' (' . $s3Action . ')' : '');
+
+        return $error;
     }
 
     private function ms(int $start): int

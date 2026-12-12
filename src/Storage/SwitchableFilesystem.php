@@ -10,6 +10,8 @@ use League\Flysystem\FilesystemException;
 use League\Flysystem\FilesystemOperator;
 use League\Flysystem\StorageAttributes;
 use League\Flysystem\UnableToDeleteFile;
+use League\Flysystem\UnableToMoveFile;
+use League\Flysystem\WhitespacePathNormalizer;
 
 /**
  * Stands in for a Catlyn storage service (catlyn.asset.storage and friends).
@@ -214,7 +216,44 @@ class SwitchableFilesystem implements FilesystemOperator
             return;
         }
 
-        $this->primary()->move($source, $destination, $config);
+        try {
+            $this->primary()->move($source, $destination, $config);
+        } catch (UnableToMoveFile $e) {
+            if (!$this->isCloud() || !$this->moveDirectory($source, $destination, $config)) {
+                throw $e;
+            }
+        }
+    }
+
+    /**
+     * Buckets have no folders to rename, so a folder is moved file by file. Catlyn relies on this
+     * to take the thumbnails along when an asset or folder is moved.
+     */
+    private function moveDirectory(string $source, string $destination, array $config): bool
+    {
+        $normalizer = new WhitespacePathNormalizer();
+        $from = $normalizer->normalizePath($source);
+        $to = $normalizer->normalizePath($destination);
+        if ($from === '' || $from === $to) {
+            return false;
+        }
+
+        $files = [];
+        foreach ($this->listContents($from, self::LIST_DEEP) as $item) {
+            if ($item->isFile() && str_starts_with($item->path(), $from . '/')) {
+                $files[] = $item->path();
+            }
+        }
+        if ($files === []) {
+            return false;
+        }
+
+        foreach ($files as $path) {
+            $this->move($path, $to . substr($path, \strlen($from)), $config);
+        }
+        $this->deleteDirectory($from);
+
+        return true;
     }
 
     public function copy(string $source, string $destination, array $config = []): void

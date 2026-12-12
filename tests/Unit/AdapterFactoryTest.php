@@ -48,6 +48,58 @@ final class AdapterFactoryTest extends TestCase
         self::assertNotNull($this->factory->createFilesystem($s, StorageTarget::Asset));
     }
 
+    public function testS3MoveAndCopyNeverReadTheSourceAcl(): void
+    {
+        if (!class_exists(\Aws\S3\S3Client::class)) {
+            self::markTestSkipped('AWS SDK not installed.');
+        }
+        $s = Settings::defaults()->with(['provider' => 's3', 'bucket' => 'b', 's3' => [
+            'region' => 'eu-central-1', 'accessKeyId' => 'AKIATEST', 'secretAccessKey' => $this->box->seal('secret'),
+        ]]);
+        $calls = [];
+        $this->factory->s3Client($s)->getHandlerList()->setHandler(static function (\Aws\CommandInterface $command) use (&$calls) {
+            $calls[] = $command->getName();
+
+            return \GuzzleHttp\Promise\Create::promiseFor(new \Aws\Result(['ContentLength' => 5]));
+        });
+
+        $fs = $this->factory->createFilesystem($s, StorageTarget::Asset);
+        $fs->move('Products/a.jpg', 'Products/b.jpg');
+        $fs->copy('Products/b.jpg', 'Products/c.jpg');
+
+        // s3:GetObjectAcl is not part of the documented minimal policy, a rename must work without it.
+        self::assertNotContains('GetObjectAcl', $calls);
+        self::assertSame(2, \count(array_keys($calls, 'CopyObject', true)));
+        self::assertContains('DeleteObject', $calls);
+    }
+
+    public function testS3SendsNoAclHeaderUnlessTheBucketUsesAcls(): void
+    {
+        if (!class_exists(\Aws\S3\S3Client::class)) {
+            self::markTestSkipped('AWS SDK not installed.');
+        }
+        $sent = function (string $aclMode): array {
+            $s = Settings::defaults()->with(['provider' => 's3', 'bucket' => 'b', 's3' => [
+                'region' => 'eu-central-1', 'accessKeyId' => 'AKIATEST', 'secretAccessKey' => $this->box->seal('secret'), 'aclMode' => $aclMode,
+            ]]);
+            $acl = [];
+            $this->factory->s3Client($s)->getHandlerList()->setHandler(static function (\Aws\CommandInterface $command) use (&$acl) {
+                $acl[$command->getName()] = $command['ACL'] ?? null;
+
+                return \GuzzleHttp\Promise\Create::promiseFor(new \Aws\Result(['ContentLength' => 5]));
+            });
+            $fs = $this->factory->createFilesystem($s, StorageTarget::Asset);
+            $fs->write('a.jpg', 'data');
+            $fs->copy('a.jpg', 'b.jpg');
+
+            return $acl;
+        };
+
+        // s3:PutObjectAcl is not part of the documented minimal policy.
+        self::assertSame(['PutObject' => null, 'CopyObject' => null], array_intersect_key($sent('owner_enforced'), ['PutObject' => 1, 'CopyObject' => 1]));
+        self::assertSame(['PutObject' => 'private', 'CopyObject' => 'private'], array_intersect_key($sent('acl'), ['PutObject' => 1, 'CopyObject' => 1]));
+    }
+
     public function testAzureFromConnectionString(): void
     {
         if (!class_exists(\AzureOss\Storage\Blob\BlobServiceClient::class)) {

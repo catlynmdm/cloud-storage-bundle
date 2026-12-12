@@ -98,11 +98,8 @@ final class SecretBox
         try {
             $plain = $this->open($stored);
             $json = str_starts_with(ltrim($plain), '{') ? json_decode($plain, true) : null;
-            $hint = match (true) {
-                \is_array($json) && isset($json['client_email']) => (string) $json['client_email'],
-                \strlen($plain) > 12 => '•••• ' . substr($plain, -4),
-                default => '••••',
-            };
+            // No part of a secret leaves the server, not even its last characters.
+            $hint = \is_array($json) && isset($json['client_email']) ? (string) $json['client_email'] : '••••••••';
         } catch (ConfigurationException) {
             return ['set' => true, 'source' => 'encrypted', 'hint' => 'Cannot be read, enter it again', 'broken' => true];
         }

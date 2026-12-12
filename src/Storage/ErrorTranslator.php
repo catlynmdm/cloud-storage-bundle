@@ -39,6 +39,14 @@ final class ErrorTranslator
                 return $this->out('bad_connection_string', 'The Azure connection string is incomplete.', 'Copy the full connection string from the storage account, Security + networking, Access keys.', $detail);
             }
             if (str_contains($class, 'ConnectException') || (method_exists($ex, 'isConnectionError') && $ex->isConnectionError())) {
+                $text = $ex->getMessage() . ' ' . $detail;
+                if (preg_match('/cURL error 28\b|timed out/i', $text)) {
+                    return $this->out('timeout', 'The storage service did not answer in time.', 'Check the endpoint address and port, and that no firewall or proxy drops the connection from this server.', $detail);
+                }
+                if (preg_match('/cURL error 6\b|could not resolve host/i', $text)) {
+                    return $this->out('unknown_host', 'The address of the storage service could not be found.', 'Check the endpoint and the region for typing mistakes, and that DNS works on this server.', $detail);
+                }
+
                 return $this->out('unreachable', 'Catlyn could not reach the storage service.', 'Check the endpoint or region, DNS, and that outbound HTTPS (port 443) is allowed from this server, including any proxy.', $detail);
             }
             if (str_contains($ex->getMessage(), 'Could not load the default credentials')) {
@@ -56,7 +64,7 @@ final class ErrorTranslator
         return match ($code) {
             'InvalidAccessKeyId' => ['The access key ID is not known to the provider.', 'Copy the access key ID again from your IAM user or the provider console. Check you picked the right endpoint for S3-compatible services.'],
             'SignatureDoesNotMatch' => ['The secret access key does not match the access key ID.', 'Paste the secret again. Make sure there are no spaces at the start or end.'],
-            'AccessDenied', 'AllAccessDisabled', '403' => ['The credentials work, but they are not allowed to use this ' . $bucketWord . '.', 'Grant list, read, write and delete on the ' . $bucketWord . ' (for S3: s3:ListBucket, s3:GetObject, s3:PutObject, s3:DeleteObject).'],
+            'AccessDenied', 'AllAccessDisabled', '403' => ['The credentials work, but they are not allowed to use this ' . $bucketWord . '.', 'Grant list, read, write and delete on the ' . $bucketWord . ' (for S3: s3:ListBucket, s3:GetObject, s3:PutObject, s3:DeleteObject). Check the ' . $bucketWord . ' name too: a misspelled name can give the same answer.'],
             'NoSuchBucket', 'ContainerNotFound', '404' => ['The ' . $bucketWord . ' does not exist, or it is in another account or project.', 'Check the spelling, or create the ' . $bucketWord . ' first. Catlyn does not create it for you.'],
             'PermanentRedirect', 'AuthorizationHeaderMalformed', 'IllegalLocationConstraintException' => ['The bucket is in a different region than the one entered.', 'Set the region to the one shown on the bucket in the S3 console.'],
             'AccessControlListNotSupported' => ['This bucket has ACLs turned off, but Catlyn is set to use them.', 'Under Advanced, set Object permissions to "Bucket policy (ACLs disabled)".'],
@@ -102,7 +110,8 @@ final class ErrorTranslator
         }
         $msg = trim(preg_replace('/\s+/', ' ', $root->getMessage()) ?? '');
         // Never echo anything that looks like a key or signature back to the browser.
-        $msg = preg_replace('/(AccountKey|SharedAccessSignature|sig|Signature|X-Amz-Signature|private_key|client_secret)=?["\']?[:=]?\s*[^&;\s"\']+/i', '$1=[hidden]', $msg) ?? $msg;
+        $msg = preg_replace('/-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|$)/s', '[hidden]', $msg) ?? $msg;
+        $msg = preg_replace('/(?<![A-Za-z0-9])(AccountKey|SharedAccessSignature|sig|Signature|X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|private_key|client_secret|secret_access_key|SecretAccessKey)["\']?\s*[:=]\s*["\']?[^&;\s"\'<]+/i', '$1=[hidden]', $msg) ?? $msg;
 
         return mb_substr($msg, 0, 500);
     }

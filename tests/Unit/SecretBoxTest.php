@@ -40,13 +40,14 @@ final class SecretBoxTest extends TestCase
         (new SecretBox(null, 'two'))->open($sealed);
     }
 
-    public function testDescribeShowsOnlyAHint(): void
+    public function testDescribeNeverShowsAnyPartOfTheSecret(): void
     {
         $box = new SecretBox(null, 'app-secret');
         $info = $box->describe($box->seal('wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'));
 
         self::assertSame('encrypted', $info['source']);
-        self::assertSame('•••• EKEY', $info['hint']);
+        self::assertSame('••••••••', $info['hint']);
+        self::assertStringNotContainsString('EKEY', json_encode($info, \JSON_UNESCAPED_UNICODE));
         self::assertTrue($box->describe((new SecretBox(null, 'other'))->seal('x'))['broken']);
         self::assertSame(['set' => false], $box->describe(''));
     }
